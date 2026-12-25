@@ -1,0 +1,343 @@
+{
+  "experiment_kind": "cross_encoder",
+  "n_queries": 5,
+  "n_labelled": 4,
+  "n_unlabelled": 1,
+  "labelled_empty_qrels": 0,
+  "labelled_without_relevant_in_pool": 1,
+  "labelled_with_relevant_in_pool": 3,
+  "config": {
+    "max_pool_size": 20,
+    "metric_cutoff": 5
+  },
+  "actual_pool_sizes": {
+    "min": 2,
+    "max": 3
+  },
+  "status_counts": {
+    "scored": 5
+  },
+  "all_labelled_operational": {
+    "n_queries": 4,
+    "baseline": {
+      "mrr@5": 0.625,
+      "ndcg@5": 0.6376626356799113,
+      "recall@5": 0.75
+    },
+    "reranked": {
+      "mrr@5": 0.625,
+      "ndcg@5": 0.6577324383928644,
+      "recall@5": 0.75
+    },
+    "delta": {
+      "mrr@5": 0.0,
+      "ndcg@5": 0.02006980271295311,
+      "recall@5": 0.0
+    }
+  },
+  "successful_labelled_only": {
+    "n_queries": 4,
+    "baseline": {
+      "mrr@5": 0.625,
+      "ndcg@5": 0.6376626356799113,
+      "recall@5": 0.75
+    },
+    "reranked": {
+      "mrr@5": 0.625,
+      "ndcg@5": 0.6577324383928644,
+      "recall@5": 0.75
+    },
+    "delta": {
+      "mrr@5": 0.0,
+      "ndcg@5": 0.02006980271295311,
+      "recall@5": 0.0
+    }
+  },
+  "scored_query_latency_ms": {
+    "n_successful_queries": 5,
+    "p50": 11.50115299992649,
+    "p95": 13.56021399999463
+  },
+  "rows": [
+    {
+      "query_id": "q01",
+      "input_candidates": 3,
+      "pool_size": 3,
+      "baseline_order": [
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "reranked_order": [
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "same_pool": true,
+      "status": "scored",
+      "fallback_reason": null,
+      "scorer_kind": "cross_encoder",
+      "query_latency_ms": 14.037131999998564,
+      "reranked_candidates": [
+        {
+          "document_id": "d1",
+          "original_rank": 1,
+          "rerank_score": 1.4410451650619507,
+          "final_rank": 1
+        },
+        {
+          "document_id": "d2",
+          "original_rank": 2,
+          "rerank_score": -2.3536531925201416,
+          "final_rank": 2
+        },
+        {
+          "document_id": "d3",
+          "original_rank": 3,
+          "rerank_score": -10.112756729125977,
+          "final_rank": 3
+        }
+      ],
+      "labelled": true,
+      "baseline": {
+        "first_relevant_rank": 2,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.6309297535714575,
+        "recall@5": 1.0,
+        "relevant_in_pool": true,
+        "relevant_count_in_pool": 1
+      },
+      "reranked": {
+        "first_relevant_rank": 2,
+        "mrr@5": 0.5,
+        "ndcg@5": 0.6309297535714575,
+        "recall@5": 1.0,
+        "relevant_in_pool": true,
+        "relevant_count_in_pool": 1
+      },
+      "relevant_count": 1
+    },
+    {
+      "query_id": "q02",
+      "input_candidates": 2,
+      "pool_size": 2,
+      "baseline_order": [
+        "d4",
+        "d5"
+      ],
+      "reranked_order": [
+        "d5",
+        "d4"
+      ],
+      "same_pool": true,
+      "status": "scored",
+      "fallback_reason": null,
+      "scorer_kind": "cross_encoder",
+      "query_latency_ms": 10.919896000018525,
+      "reranked_candidates": [
+        {
+          "document_id": "d5",
+          "original_rank": 2,
+          "rerank_score": -10.944040298461914,
+          "final_rank": 1
+        },
+        {
+          "document_id": "d4",
+          "original_rank": 1,
+          "rerank_score": -11.086496353149414,
+          "final_rank": 2
+        }
+      ],
+      "labelled": true,
+      "baseline": {
+        "first_relevant_rank": null,
+        "mrr@5": 0.0,
+        "ndcg@5": 0.0,
+        "recall@5": 0.0,
+        "relevant_in_pool": false,
+        "relevant_count_in_pool": 0
+      },
+      "reranked": {
+        "first_relevant_rank": null,
+        "mrr@5": 0.0,
+        "ndcg@5": 0.0,
+        "recall@5": 0.0,
+        "relevant_in_pool": false,
+        "relevant_count_in_pool": 0
+      },
+      "relevant_count": 1
+    },
+    {
+      "query_id": "q03",
+      "input_candidates": 3,
+      "pool_size": 3,
+      "baseline_order": [
+        "d6",
+        "d7",
+        "d8"
+      ],
+      "reranked_order": [
+        "d6",
+        "d7",
+        "d8"
+      ],
+      "same_pool": true,
+      "status": "scored",
+      "fallback_reason": null,
+      "scorer_kind": "cross_encoder",
+      "query_latency_ms": 11.50115299992649,
+      "reranked_candidates": [
+        {
+          "document_id": "d6",
+          "original_rank": 1,
+          "rerank_score": 6.799205303192139,
+          "final_rank": 1
+        },
+        {
+          "document_id": "d7",
+          "original_rank": 2,
+          "rerank_score": -10.11772346496582,
+          "final_rank": 2
+        },
+        {
+          "document_id": "d8",
+          "original_rank": 3,
+          "rerank_score": -10.481966972351074,
+          "final_rank": 3
+        }
+      ],
+      "labelled": true,
+      "baseline": {
+        "first_relevant_rank": 1,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@5": 1.0,
+        "relevant_in_pool": true,
+        "relevant_count_in_pool": 1
+      },
+      "reranked": {
+        "first_relevant_rank": 1,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@5": 1.0,
+        "relevant_in_pool": true,
+        "relevant_count_in_pool": 1
+      },
+      "relevant_count": 1
+    },
+    {
+      "query_id": "q04",
+      "input_candidates": 3,
+      "pool_size": 3,
+      "baseline_order": [
+        "d9",
+        "d10",
+        "d11"
+      ],
+      "reranked_order": [
+        "d9",
+        "d11",
+        "d10"
+      ],
+      "same_pool": true,
+      "status": "scored",
+      "fallback_reason": null,
+      "scorer_kind": "cross_encoder",
+      "query_latency_ms": 11.652541999978894,
+      "reranked_candidates": [
+        {
+          "document_id": "d9",
+          "original_rank": 1,
+          "rerank_score": -10.882400512695312,
+          "final_rank": 1
+        },
+        {
+          "document_id": "d11",
+          "original_rank": 3,
+          "rerank_score": -11.073204040527344,
+          "final_rank": 2
+        },
+        {
+          "document_id": "d10",
+          "original_rank": 2,
+          "rerank_score": -11.26269245147705,
+          "final_rank": 3
+        }
+      ],
+      "labelled": true,
+      "baseline": {
+        "first_relevant_rank": 1,
+        "mrr@5": 1.0,
+        "ndcg@5": 0.9197207891481876,
+        "recall@5": 1.0,
+        "relevant_in_pool": true,
+        "relevant_count_in_pool": 2
+      },
+      "reranked": {
+        "first_relevant_rank": 1,
+        "mrr@5": 1.0,
+        "ndcg@5": 1.0,
+        "recall@5": 1.0,
+        "relevant_in_pool": true,
+        "relevant_count_in_pool": 2
+      },
+      "relevant_count": 2
+    },
+    {
+      "query_id": "q05",
+      "input_candidates": 2,
+      "pool_size": 2,
+      "baseline_order": [
+        "d12",
+        "d13"
+      ],
+      "reranked_order": [
+        "d12",
+        "d13"
+      ],
+      "same_pool": true,
+      "status": "scored",
+      "fallback_reason": null,
+      "scorer_kind": "cross_encoder",
+      "query_latency_ms": 10.977603000014824,
+      "reranked_candidates": [
+        {
+          "document_id": "d12",
+          "original_rank": 1,
+          "rerank_score": 7.053389072418213,
+          "final_rank": 1
+        },
+        {
+          "document_id": "d13",
+          "original_rank": 2,
+          "rerank_score": -2.4001212120056152,
+          "final_rank": 2
+        }
+      ],
+      "labelled": false,
+      "baseline": null,
+      "reranked": null
+    }
+  ],
+  "model": {
+    "model_id": "cross-encoder/ms-marco-MiniLM-L6-v2",
+    "requested_revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    "effective_revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    "resolved_revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    "sentence_transformers_version": "3.4.1",
+    "device": "cpu",
+    "batch_size": 16,
+    "max_length": 256,
+    "local_files_only": false,
+    "load_status": "loaded",
+    "load_error": null,
+    "load_ms": 7369.391110000038,
+    "warmup_status": "scored",
+    "warmup_error": null,
+    "warmup_ms": 18.141949000096247
+  },
+  "validation_kind": "demo",
+  "timing_note": "Successful query latency measured after a separate warmup",
+  "quality_note": "Demo only; no independent model quality claim",
+  "latency_note": "Small samples do not establish device performance; p50/p95 are descriptive."
+}
