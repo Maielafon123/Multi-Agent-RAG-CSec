@@ -19,9 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from csec.config import DATASET_PATH, EMBEDDING_MODEL, EXPLOIT_SPLITTER, FP_SPLITTER, MVP_MAX_SAMPLES
 from csec.decider import EXPLOIT_SCORE_THRESHOLD, FP_SCORE_THRESHOLD, decide_from_hits
-from csec.ingest.common import normalize_cwe
+from evals.router_contract import normalize_label
 
 CASES_PATH = Path(__file__).resolve().parent / "cases.jsonl"
 RESULTS_PATH = Path(__file__).resolve().parent / "results.jsonl"
@@ -54,7 +53,8 @@ def _payload(hit: Any) -> dict:
 
 def hit_matches_cwe(hit: Any, expected_cwe: str) -> bool:
     """Диагностическое совпадение категории, не retrieval relevance."""
-    return normalize_cwe(_payload(hit).get("cwe")) == normalize_cwe(expected_cwe)
+    expected = normalize_label(expected_cwe)
+    return expected is not None and normalize_label(_payload(hit).get("cwe")) == expected
 
 
 def hit_relevance_id(hit: Any, case: dict) -> str | None:
@@ -170,19 +170,57 @@ def _bucket_metrics(prefix: str, bucket: dict, cutoffs: tuple[int, ...]) -> dict
     return result
 
 
+
+def valid_saved_filter(response):
+    if not isinstance(response, dict) or "cwe_filter" not in response:
+        return False
+    value = response["cwe_filter"]
+    action = response.get("action")
+    if action in {"no_match", "low_confidence", "parse_error"}:
+        return value is None
+    if action in {"single_match", "multi_label"}:
+        label = normalize_label(value)
+        return label is not None and label != "unknown" and label == normalize_label(response.get("primary_cwe"))
+    return False
+
+
+def load_saved_router(path):
+    if path is None:
+        return {}
+    result = {}
+    for obj in [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]:
+        for item in obj.get("details", [obj]):
+            if item["id"] in result:
+                raise ValueError(f"Duplicate saved Router case {item['id']}")
+            result[item["id"]] = item.get("router_result")
+    return result
+
+
 def evaluate(
     cases: list[dict],
     cutoffs: tuple[int, ...] = DEFAULT_CUTOFFS,
     use_cwe_filter: bool = True,
+    *, filter_mode: str | None = None, saved_router: dict | None = None,
+    search_functions=None,
 ) -> dict:
     """Оценить Scanner на vulnerable, Critic на false-positive и общий Decider."""
     cutoffs = tuple(sorted(set(cutoffs)))
     if not cutoffs or cutoffs[0] < 1:
         raise ValueError("cutoffs must contain positive integers")
     max_k = max(cutoffs)
-    # Retrieval тянет SentenceTransformer; отложенный импорт оставляет чистые
-    # функции метрик быстрыми и пригодными для unit-тестов без загрузки модели.
-    from csec.search import search_exploits, search_false_positives
+    mode = filter_mode or ("oracle" if use_cwe_filter else "none")
+    if mode not in {"oracle", "none", "predicted"}:
+        raise ValueError(f"Unknown filter mode: {mode}")
+    if mode == "predicted":
+        saved_router = saved_router or {}
+        invalid = [case["id"] for case in cases if not valid_saved_filter(saved_router.get(case["id"]))]
+        if invalid or not cases:
+            return {"filter_mode": mode, "status": "unavailable",
+                    "missing_or_invalid_router_ids": invalid, "metrics": {}, "details": []}
+    if search_functions is None:
+        from csec.search import search_exploits, search_false_positives
+    else:
+        search_exploits, search_false_positives = search_functions
 
     scanner = _empty_retriever_bucket(cutoffs)
     critic = _empty_retriever_bucket(cutoffs)
@@ -193,7 +231,9 @@ def evaluate(
         code = case["code"]
         expected_cwe = case["expected_cwe"]
         expected_decision = case["expected_decision"]
-        cwe_arg = expected_cwe if use_cwe_filter else None
+        cwe_arg = expected_cwe if mode == "oracle" else None
+        if mode == "predicted":
+            cwe_arg = saved_router[case["id"]]["cwe_filter"]
         exploit_hits = search_exploits(code, cwe=cwe_arg, limit=max_k)
         fp_hits = search_false_positives(code, limit=max_k)
 
@@ -209,6 +249,7 @@ def evaluate(
                 "id": case["id"],
                 "expected_cwe": expected_cwe,
                 "expected_decision": expected_decision,
+                "scanner_filter": cwe_arg,
                 "predicted_decision": predicted,
                 "scanner_top1": float(exploit_hits[0].score) if exploit_hits else None,
                 "critic_top1": float(fp_hits[0].score) if fp_hits else None,
@@ -225,7 +266,7 @@ def evaluate(
     }
     metrics.update(_bucket_metrics("scanner", scanner, cutoffs))
     metrics.update(_bucket_metrics("critic", critic, cutoffs))
-    return {"metrics": metrics, "details": details}
+    return {"filter_mode": mode, "status": "completed", "metrics": metrics, "details": details}
 
 
 def log_jsonl(record: dict, path: Path = RESULTS_PATH) -> None:
@@ -264,23 +305,32 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Document-level retrieval eval for dual-RAG")
     parser.add_argument("--cutoffs", default="1,3,5", help="Например: 1,3,5")
     parser.add_argument(
-        "--mode", choices=("both", "with_filter", "without_filter"), default="both",
+        "--mode", choices=("both", "with_filter", "without_filter", "oracle", "none", "predicted", "all"), default="both",
         help="Считать Scanner с CWE-фильтром, без фильтра или оба режима.",
     )
     parser.add_argument("--no-mlflow", action="store_true")
+    parser.add_argument("--cases", type=Path, default=CASES_PATH)
+    parser.add_argument("--saved-router", type=Path)
     args = parser.parse_args()
 
     cutoffs = _parse_cutoffs(args.cutoffs)
-    cases = load_cases()
-    print(f"cases: {len(cases)} from {CASES_PATH}")
+    cases = load_cases(args.cases)
+    print(f"cases: {len(cases)} from {args.cases}")
+    saved_router = load_saved_router(args.saved_router)
     modes = []
-    if args.mode in {"both", "with_filter"}:
-        modes.append(("with_cwe_filter", True))
-    if args.mode in {"both", "without_filter"}:
-        modes.append(("without_cwe_filter", False))
-
-    for mode_name, use_filter in modes:
-        result = evaluate(cases, cutoffs=cutoffs, use_cwe_filter=use_filter)
+    if args.mode in {"both", "all", "oracle", "with_filter"}:
+        modes.append("oracle")
+    if args.mode in {"both", "all", "none", "without_filter"}:
+        modes.append("none")
+    if args.mode in {"all", "predicted"}:
+        modes.append("predicted")
+    for mode_name in modes:
+        result = evaluate(cases, cutoffs=cutoffs, filter_mode=mode_name, saved_router=saved_router)
+        if result["status"] == "unavailable":
+            print(json.dumps(result, ensure_ascii=False))
+            log_jsonl({"component": "retrieval_v2", **result})
+            continue
+        from csec.config import DATASET_PATH, EMBEDDING_MODEL, EXPLOIT_SPLITTER, FP_SPLITTER, MVP_MAX_SAMPLES
         record = {
             "ts": datetime.now(timezone.utc).isoformat(),
             "component": "retrieval_v2",
@@ -293,7 +343,8 @@ def main() -> None:
                 "fp_chunk": f"{FP_SPLITTER._chunk_size}/{FP_SPLITTER._chunk_overlap}",
                 "mvp_max_samples": MVP_MAX_SAMPLES,
                 "cutoffs": ",".join(map(str, cutoffs)),
-                "scanner_cwe_filter": use_filter,
+                "scanner_filter_mode": mode_name,
+                "scanner_cwe_filter": mode_name != "none",
                 "relevance": "document_id_or_function_id",
                 "fp_score_threshold": FP_SCORE_THRESHOLD,
                 "exploit_score_threshold": EXPLOIT_SCORE_THRESHOLD,

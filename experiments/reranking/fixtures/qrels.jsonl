@@ -1,0 +1,4 @@
+{"query_id": "q01", "relevant_document_ids": ["d2"]}
+{"query_id": "q02", "relevant_document_ids": ["d_missing"]}
+{"query_id": "q03", "relevant_document_ids": ["d6"]}
+{"query_id": "q04", "relevant_document_ids": ["d9", "d11"]}

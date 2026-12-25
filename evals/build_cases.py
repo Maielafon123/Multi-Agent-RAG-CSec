@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from csec.ingest.common import load_dataset_rows
+from evals.router_contract import SCHEMA_VERSION
 
-OUT = Path(__file__).resolve().parent / "cases.jsonl"
+OUT = Path(__file__).resolve().parent / "local_juliet" / "smoke_candidates.jsonl"
 RANDOM_SEED = 42
 
 
@@ -38,6 +38,11 @@ def _case_from_row(row: dict, expected_decision: str) -> dict:
         "code": row["code"],
         "expected_cwe": f"CWE-{cwe.replace('CWE', '')}",
         "expected_decision": expected_decision,
+        "schema_version": SCHEMA_VERSION,
+        "expected_router_cwe": None,
+        "annotation_status": "needs_review",
+        "annotation_reason": "Dataset kind not independently reviewed",
+        "query_source_function_id": row["function_id"],
         "relevant_document_ids": [row["document_id"]],
         "relevant_function_ids": [row["function_id"]],
         "required_sink": None,
@@ -54,6 +59,8 @@ def _case_from_row(row: dict, expected_decision: str) -> dict:
 
 def build_cases(samples_per_class: int = 2, seed: int = RANDOM_SEED) -> list[dict]:
     """Построить воспроизводимый набор по CWE и классу."""
+    from csec.ingest.common import load_dataset_rows
+
     rng = random.Random(seed)
     rows = load_dataset_rows("bad") + load_dataset_rows("good")
     by_cwe: dict[str, dict[str, list[dict]]] = defaultdict(lambda: {"bad": [], "good": []})
@@ -73,7 +80,7 @@ def build_cases(samples_per_class: int = 2, seed: int = RANDOM_SEED) -> list[dic
 
 def main() -> None:
     cases = build_cases()
-    OUT.parent.mkdir(exist_ok=True)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8") as f:
         for case in cases:
             f.write(json.dumps(case, ensure_ascii=False) + "\n")
