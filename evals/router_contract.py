@@ -22,11 +22,15 @@ def normalize_label(value):
     return label if label in LABELS else None
 
 
-def target_status(case):
+def target_status(case, accepted_statuses=("verified","synthetic_contract")):
     if case.get("annotation_status")=="needs_review":
         return None, case.get("annotation_reason") or "needs_review"
-    if case.get("annotation_status") not in {"verified","synthetic_contract"}:
+    if case.get("annotation_status") not in accepted_statuses:
         return None,"unverified_annotation"
+    if (case.get("fragment_targets_verified") is False or
+        (case.get("annotation_status")=="source_annotation_verified" and case.get("fragment_targets_verified") is not True) or
+        (case.get("schema_version") and case.get("annotation_status") not in {"synthetic_contract"} and case.get("fragment_targets_verified") is not True)):
+        return None,"unverified_fragment_target"
     value=case.get("expected_router_cwe")
     if value is None:
         return None,"missing_target"
@@ -55,12 +59,12 @@ def response_status(response):
     return label,"low_confidence" if action=="low_confidence" else "valid"
 
 
-def router_metrics(cases,predictions):
+def router_metrics(cases,predictions,accepted_statuses=("verified","synthetic_contract")):
     matrix={t:{p:0 for p in (*LABELS,*ERRORS)} for t in LABELS}
     excludes,states=Counter(),Counter()
     details=[]
     for case in cases:
-        target,reason=target_status(case)
+        target,reason=target_status(case,accepted_statuses)
         pred,state=response_status(predictions.get(case["id"]))
         states[state]+=1
         details.append(dict(id=case["id"],target=target,prediction=pred,response_status=state,excluded_reason=reason))
