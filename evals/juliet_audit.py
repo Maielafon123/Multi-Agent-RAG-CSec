@@ -11,7 +11,7 @@ import random
 import re
 import sys
 
-VERSION="juliet-audit-v1"
+VERSION="juliet-audit-v2"
 SCHEMA_VERSION="csec-eval-v2"
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"evals/local_juliet"
@@ -20,9 +20,13 @@ EXPECTED=dict(n_rows=4111,bad=1741,good=2370,n_unique_code=3554,n_metadata=4740,
               explicit_cwe_in_code=1750,mixed_legacy_groups=79,mixed_legacy_rows=489,exact_cross_family_groups=264)
 CWE_RE=re.compile(r"CWE[-_]?\d+",re.I)
 HINT_RE=re.compile(r"good|bad|CWE[-_]?\d+",re.I)
+# Explicit answer labels are also blocked when they occur in model-visible text.
+# Keep semantically meaningful API names and literals; unresolved cues require review.
+ANSWER_RE=re.compile(r"(?<![A-Za-z0-9])(?:vulnerable|false[_ -]?positive|safe[_ -]?example|true[_ -]?positive)(?![A-Za-z0-9])",re.I)
 JULIET_ID_RE=re.compile(r"^(?:CWE\d+|(?:good|bad)(?:$|[A-Z0-9_]))")
 VARIANT_RE=re.compile(r"_[0-9]{2}[a-z]?$",re.I)
-LEX=re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\[\s\S]|[^"\\])*"|\'(?:\\[\s\S]|[^\'\\])*\'|[A-Za-z_]\w*|\d+(?:\.\d+)?|\S')
+# Literal and C/C++ punctuator boundaries matter: e.g. + + is not ++.
+LEX=re.compile(r"//[^\n]*|/\*[\s\S]*?\*/|(?:u8|u|U|L)?(?:\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*')|[A-Za-z_]\w*|(?:\d|\.\d)(?:[eEpP][+-]|[A-Za-z0-9_.])*|>>=|<<=|<=>|->\*|\.\.\.|##|::|\.\*|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||[+=\-*/%&|^]=|[^\s]")
 IDENT=re.compile(r"[A-Za-z_]\w*\Z")
 NEAR_TOKEN=re.compile(r"[A-Za-z_]\w*|0x[0-9A-Fa-f]+|\d+|==|!=|<=|>=|&&|\|\||[-+*/%&|^<>]=?|[^\s]")
 SPLITS=("train","validation","test")
@@ -107,45 +111,181 @@ def legacy_normalize(code,name):
     return re.subn(r"(?<!\w)"+re.escape(name)+r"(?=\s*\()","FUNCTION",code,count=1)
 
 
+def label_hint(token):
+    return bool(HINT_RE.search(token) or ANSWER_RE.search(token))
+
+
+def _whitespace_only(text):
+    # C translation phase 3 replaces comments with whitespace. Keep newline
+    # positions and avoid joining adjacent tokens (a/**/b is not ab).
+    return "".join(c if c in "\r\n" else " " for c in text)
+
+
+def _safe_directives(code, matches):
+    """Allow only balanced, literal platform guards present in Juliet.
+
+    We do not rewrite directives, macros, raw strings, or splice/trigraph
+    input. A generic preprocessor parser is not part of this lexical audit.
+    """
+    protected=[(m.start(),m.end()) for m in matches if m.group().startswith(("//","/*","\"","'"))]
+    depth=0
+    for m in re.finditer(r"(?m)^[ \t]*#([^\n]*)",code):
+        hash_pos=code.index("#",m.start(),m.end())
+        if any(a<=hash_pos<b for a,b in protected):
+            continue
+        directive=m.group(1).strip()
+        if re.fullmatch(r"(?:ifdef|ifndef)\s+_WIN32",directive):
+            depth+=1
+        elif directive=="endif" and depth:
+            depth-=1
+        else:
+            return False
+    return depth==0
+
+
+def _body_is_complete(tokens, name):
+    """Structural completeness only; not a C/C++ compiler or semantic proof."""
+    stack=[]
+    close={")":"(","]":"[","}":"{"}
+    for t in tokens:
+        if t in close.values():stack.append(t)
+        elif t in close:
+            if not stack or stack.pop()!=close[t]:return False
+    if stack or not tokens or tokens[-1]!="}":return False
+    for i in range(len(tokens)-1):
+        if tokens[i]!=name or tokens[i+1]!="(":continue
+        depth=1
+        j=i+2
+        while j<len(tokens) and depth:
+            depth+=int(tokens[j]=="(")-int(tokens[j]==")")
+            j+=1
+        if not depth and j<len(tokens) and tokens[j]=="{":return True
+    return False
+
+
+def _provably_local_names(tokens, function_name):
+    """Recognize a limited subset of single built-in-type local declarations.
+
+    No external linkage, class members, parameters, macro rewriting, inferred
+    typedefs or shadowing. Other label-carrying symbols remain review items.
+    """
+    builtin={"int","char","short","long","float","double","bool","wchar_t","signed","unsigned",
+             "size_t","int64_t","int32_t","uint64_t","uint32_t"}
+    qualifiers={"const","volatile","static","register","*"}
+    starts={"{",";"}
+    # Only an unambiguous single declaration inside a lexical block. Do not
+    # treat arbitrary C++ reference/member syntax as a local declaration.
+    result=set()
+    for i,t in enumerate(tokens):
+        if t==function_name or not IDENT.fullmatch(t) or not JULIET_ID_RE.match(t):continue
+        if i+1>=len(tokens) or tokens[i+1] not in {"=",";"}:continue
+        j=i-1
+        while j>=0 and tokens[j] in builtin|qualifiers:j-=1
+        spec=tokens[j+1:i]
+        if not spec or not any(x in builtin for x in spec) or j<0 or tokens[j] not in starts:continue
+        if "static" in spec:continue # static duration/linkage and macro interactions conservatively excluded
+        positions=[k for k,x in enumerate(tokens) if x==t]
+        if any(k<i or (k>0 and tokens[k-1] in {".","->","::"}) for k in positions):continue
+        # All uses must be inside the declaring block, no reuse in sibling scopes.
+        scope=0
+        for k in range(i+1,len(tokens)):
+            if tokens[k]=="{":scope+=1
+            elif tokens[k]=="}":
+                if scope==0:break
+                scope-=1
+        else:continue
+        if any(pos>=k for pos in positions):continue
+        # Do not silently rewrite an independently shadowed declaration.
+        if any(pos!=i and pos>0 and tokens[pos-1] in builtin|qualifiers for pos in positions):continue
+        result.add(t)
+    return result
+
+
 def neutralize(code,function_name):
-    """Injective local renaming of exact identifiers. Never rewrite quotes/comments.
-    Additional Juliet symbols may be external; conservatively require review.
+    """Lexical projection with conservative scope and literal safeguards.
+
+    Uncertain additional labels are left visible and excluded (not replaced
+    by a misleading anonymous external call). In comments only, blank labels
+    are stripped without changing token separation or line count.
     """
     matches=list(LEX.finditer(code))
-    used={m.group() for m in matches if IDENT.fullmatch(m.group())}
+    tokens=[m.group() for m in matches]
+    before=sum(label_hint(t) for t in tokens)
+    if re.search(r'(?:u8|u|U|L)?R"|\\\r?\n|\?\?[=/\'()!<>-]',code):
+        return code,{},["preprocessor_or_raw_string_needs_review"],before,before
+    if not _safe_directives(code,matches):
+        return code,{},["preprocessor_or_raw_string_needs_review"],before,before
+    if any(t in {"__func__","__FUNCTION__","__PRETTY_FUNCTION__","__FUNCSIG__","__LINE__","__FILE__"} for t in tokens):
+        return code,{},["symbol_or_line_sensitive_builtin"],before,before
+    if any(t in {'"',"'"} for t in tokens) or any(m.group()=="/" and code[m.start():m.start()+2]=="/*" for m in matches):
+        return code,{},["unsupported_or_incomplete_lexing"],before,before
+    semantic=[t for t in tokens if not t.startswith(("//","/*"))]
+    if not _body_is_complete(semantic,function_name):
+        return code,{},["incomplete_function_structure"],before,before
+    # Main declaration occurs once in this snapshot. Reject ambiguous repeated
+    # or member-qualified names rather than guessing linkage/shadowing.
+    positions=[i for i,t in enumerate(semantic) if t==function_name]
+    if len(positions)!=1 or (positions[0] and semantic[positions[0]-1] in {".","->","::"}):
+        return code,{},["function_symbol_scope_needs_review"],before,before
+    # Digraph spellings can express preprocessing/brace tokens; do not make
+    # lexical-equivalence claims about unsupported spellings.
+    if re.search(r"%:|<:|:>|<%|%>",code):
+        return code,{},["unsupported_digraph_needs_review"],before,before
+    local=_provably_local_names(semantic,function_name) if "#" not in semantic else set()
+    used={t for t in tokens if IDENT.fullmatch(t)}
     aliases={}
     pieces=[]
-    pos=before=after=0
+    pos=after=0
     flags=set()
-    # Raw strings and preprocessor lexing are not reliably supported. Leave
-    # such fragments unmodified and exclude from candidates.
-    if re.search(r'(?:^|\n)\s*#|(?:u8|u|U|L)?R"',code):
-        return code,{},["preprocessor_or_raw_string_needs_review"],sum(bool(HINT_RE.search(m.group())) for m in matches),sum(bool(HINT_RE.search(m.group())) for m in matches)
     for m in matches:
         token=m.group()
-        pieces.append(code[pos:m.start()])
-        pos=m.end()
-        before+=int(bool(HINT_RE.search(token)))
-        if IDENT.fullmatch(token) and (token==function_name or JULIET_ID_RE.match(token)):
+        pieces.append(code[pos:m.start()]);pos=m.end()
+        if token.startswith(("//","/*")):
+            token=_whitespace_only(token)
+        elif IDENT.fullmatch(token) and (token==function_name or token in local):
             if token not in aliases:
                 i=len(aliases)
-                while f"jx_{i}" in used:
-                    i+=1
-                aliases[token]=f"jx_{i}"
-                used.add(aliases[token])
-            if token!=function_name:
-                flags.add("other_identifier_scope_needs_review")
+                while f"jx_{i}" in used:i+=1
+                aliases[token]=f"jx_{i}";used.add(aliases[token])
             token=aliases[token]
+        elif IDENT.fullmatch(token) and label_hint(token):
+            flags.add("other_identifier_scope_needs_review")
         pieces.append(token)
-        after+=int(bool(HINT_RE.search(token)))
+        after+=int(label_hint(token))
     pieces.append(code[pos:])
-    if function_name not in aliases:
-        flags.add("function_identifier_not_found")
-    if after:
-        flags.add("residual_hint_in_unmodified_text")
-    if any(m.group() in {'"',"'"} for m in matches) or any(m.group()=="/" and code[m.start():m.start()+2]=="/*" for m in matches):
-        return code,{},["unsupported_or_incomplete_lexing"],before,before
-    return "".join(pieces),aliases,sorted(flags),before,after
+    if function_name not in aliases:flags.add("function_identifier_not_found")
+    if after:flags.add("residual_hint_in_unmodified_text")
+    result="".join(pieces)
+    # Verify the projection token-by-token: comment removal plus an injective
+    # map of exact identifier tokens, never a global string replacement.
+    expected=[aliases.get(t,t) for t in semantic]
+    actual=[m.group() for m in LEX.finditer(result)]
+    if expected!=actual:return code,{},["token_projection_mismatch"],before,before
+    return result,aliases,sorted(flags),before,after
+
+
+def canonical_tokens(code):
+    """A conservative comparison view. Retain preprocessor row boundaries."""
+    tokens=[];last_line=0
+    has_directives=bool(re.search(r"(?m)^[ \t]*#",code))
+    for m in LEX.finditer(code):
+        t=m.group()
+        if t.startswith(("//","/*")):continue
+        line=code.count("\n",0,m.start())
+        if line!=last_line and has_directives:
+            tokens.append("<line-boundary>")
+        last_line=line
+        tokens.append(t)
+    return tuple(tokens)
+
+
+def candidate_target(row):
+    # A deduplication consistency key, NOT verified Router/Decider ground truth.
+    return (row["kind"],row["cwe"] if row["kind"]=="bad" else "unknown")
+
+
+def target_conflicts(groups):
+    return [g for g in groups.values() if len({candidate_target(r) for r in g})>1]
 
 
 class DSU:
@@ -288,27 +428,58 @@ def audit(rows,metadata_count,seed=42,near_threshold=.85,ambiguous_floor=.80):
         legacy_missing+=int(n==0)
         code,aliases,flags,before,after=neutralize(r["code"],r["function_name"])
         r.update(legacy_text=legacy,raw_hash=sha256(r["code"].encode()),neutral_code=code,
-                 neutral_hash=sha256(code.encode()),neutral_aliases=aliases,hint_before=before,hint_after=after)
+                 neutral_hash=sha256(code.encode()),neutral_token_hash=sha256(json.dumps(canonical_tokens(code),ensure_ascii=False,separators=(",",":")).encode()),
+                 neutral_aliases=aliases,hint_before=before,hint_after=after,
+                 comments_removed=sum(m.group().startswith(("//","/*")) for m in LEX.finditer(r["code"]))-sum(m.group().startswith(("//","/*")) for m in LEX.finditer(code)),
+                 representative_id=r["id"])
         for flag in flags:excluded[r["id"]].add(flag)
     raw=grouped(rows,lambda r:r["code"])
     legacy=grouped(rows,lambda r:r["legacy_text"])
     neutral=grouped(rows,lambda r:r["neutral_code"])
-    for reason,gs in [("legacy_mixed_kind",legacy),("neutral_mixed_kind",neutral),("raw_mixed_kind",raw)]:
+    canonical=grouped(rows,lambda r:r["neutral_token_hash"])
+    for reason,gs in [("legacy_mixed_kind",legacy),("neutral_mixed_kind",neutral),("raw_mixed_kind",raw),("canonical_mixed_kind",canonical)]:
         for group in conflicting(gs):
             gid=stable_id("review",reason,*(r["id"] for r in group))
             for r in group:
                 excluded[r["id"]].add(reason)
                 queue_groups[r["id"]].add(gid)
+        # Same model-visible code with more than one candidate vulnerable CWE
+        # is ambiguous even if both metadata kinds are bad. Good metadata
+        # across family CWE is not a Router conflict (candidate target unknown).
+        for group in target_conflicts(gs):
+            if len({r["kind"] for r in group})>1:continue # already accounted above
+            reason_cwe=reason.replace("mixed_kind","mixed_vulnerable_cwe")
+            gid=stable_id("review",reason_cwe,*(r["id"] for r in group))
+            for r in group:
+                excluded[r["id"]].add(reason_cwe)
+                queue_groups[r["id"]].add(gid)
+    # Exact canonical model-input duplicates with the same candidate target:
+    # retain one stable representative, preserve every original metadata row.
+    # Never collapse merely similar or contradictory examples: those require
+    # evidence or remain usable hard-negative candidates within their group.
+    duplicate_groups=0
+    for group in canonical.values():
+        candidates=[r for r in group if r["id"] not in excluded]
+        if len(candidates)<2:continue
+        if len({candidate_target(r) for r in candidates})!=1:continue
+        duplicate_groups+=1
+        representative=min(candidates,key=lambda r:r["id"])["id"]
+        for r in candidates:
+            r["representative_id"]=representative
+            if r["id"]!=representative:excluded[r["id"]].add("exact_same_candidate_target_duplicate")
     dsu=DSU(by_id)
     for gs in [grouped(rows,lambda r:r["source_file"]),grouped(rows,lambda r:r["family_key"]),
-               raw,legacy,neutral,grouped(rows,lambda r:r["function_id"])]:
+               raw,legacy,neutral,canonical,grouped(rows,lambda r:r["function_id"])]:
         add_groups(dsu,gs)
     confirmed,ambiguous=[],[]
     for field in ("code","neutral_code"):
         for a,b,score in near_pairs(rows,field,ambiguous_floor):
             if score+1e-12>=near_threshold:
                 dsu.union(a,b);confirmed.append((field,a,b,score))
-            else:ambiguous.append((field,a,b,score))
+            else:
+                # Conservative isolation: even undecided near pairs below the
+                # main threshold cannot cross an eval split. No label inference.
+                dsu.union(a,b);ambiguous.append((field,a,b,score))
     components=grouped(rows,lambda r:dsu.find(r["id"]))
     eligible={}
     for group in components.values():
@@ -323,12 +494,13 @@ def audit(rows,metadata_count,seed=42,near_threshold=.85,ambiguous_floor=.80):
         for r in members:
             r["split"]=name;by_split[name].append(r)
     for r in rows:
-        if r["id"] in excluded:r["split"]="excluded_review"
+        if r["id"] in excluded:
+            r["split"]="excluded_duplicate" if excluded[r["id"]]=={"exact_same_candidate_target_duplicate"} else "excluded_review"
     checks={}
     for i,a in enumerate(SPLITS):
         for b in SPLITS[i+1:]:
             left,right=by_split[a],by_split[b]
-            fields=("source_file","family_key","project_id","function_id","raw_hash","legacy_text","neutral_hash","group_id")
+            fields=("source_file","family_key","project_id","function_id","raw_hash","legacy_text","neutral_hash","neutral_token_hash","group_id")
             intersection={f:len({r[f] for r in left}&{r[f] for r in right}) for f in fields}
             intersection["confirmed_near_pairs"]=sum({by_id[x]["split"],by_id[y]["split"]}=={a,b} for _,x,y,_ in confirmed)
             intersection["ambiguous_near_pairs"]=sum({by_id[x]["split"],by_id[y]["split"]}=={a,b} for _,x,y,_ in ambiguous)
@@ -346,14 +518,25 @@ def audit(rows,metadata_count,seed=42,near_threshold=.85,ambiguous_floor=.80):
         test=Counter(r["kind"] for r in by_split["test"] if r["cwe"]==cwe)
         target_checks[cwe]=dict(candidate_good=test["good"],candidate_bad=test["bad"],verified_count=0,verified_target=20,
                                 candidate_target_possible=sum(test.values())>=20 and bool(test["good"] and test["bad"]))
-    matrix_ok=all(n==0 for x in checks.values() for k,n in x.items() if k!="ambiguous_near_pairs")
+    matrix_ok=all(n==0 for x in checks.values() for n in x.values())
     report=dict(version=VERSION,controls=controls,control_deltas={k:dict(expected=v,observed=controls[k],delta=controls[k]-v) for k,v in EXPECTED.items()},
                 legacy_first_name_missing=legacy_missing,neutral_mixed_groups=len(nmix),neutral_mixed_rows=sum(map(len,nmix)),
                 raw_mixed_groups=len(conflicting(raw)),neutral_unique_code=len(neutral),
+                canonical_unique_code=len(canonical),canonical_mixed_kind_groups=len(conflicting(canonical)),
+                canonical_candidate_target_conflict_groups=len(target_conflicts(canonical)),
+                exact_same_target_duplicate_groups=duplicate_groups,
+                exact_same_target_duplicate_rows=sum(r["split"]=="excluded_duplicate" for r in rows),
+                review_excluded_rows=sum(r["split"]=="excluded_review" for r in rows),
+                removed_comment_tokens=sum(r["comments_removed"] for r in rows),
+                eligible_rows_with_residual_hints=sum(bool(r["hint_after"]) for rs in by_split.values() for r in rs),
+                eligible_unique_canonical=len({r["neutral_token_hash"] for rs in by_split.values() for r in rs})==eligible_n,
                 hint_tokens_before=sum(r["hint_before"] for r in rows),hint_tokens_after=sum(r["hint_after"] for r in rows),
                 rows_with_residual_hints=sum(bool(r["hint_after"]) for r in rows),
                 near_search=dict(threshold=near_threshold,ambiguous_floor=ambiguous_floor,tokenizer="5-token Jaccard; raw and neutralized exact prefix joins",
-                                 confirmed_representative_pairs=len(confirmed),ambiguous_representative_pairs=len(ambiguous)),
+                                 confirmed_representative_pairs=len(confirmed),ambiguous_representative_pairs=len(ambiguous),
+                                 isolation_threshold=ambiguous_floor,all_reported_near_pairs_grouped=True,
+                                 cross_label_near_pairs=sum(candidate_target(by_id[a])!=candidate_target(by_id[b]) for _,a,b,_ in confirmed+ambiguous),
+                                 same_target_near_pairs_retained_as_distinct_candidates=True),
                 n_components=len(components),n_candidate_components=len(eligible),
                 largest_components=[dict(group_id=g[0]["group_id"],n_rows=len(g),eligible=sum(r["id"] not in excluded_ids for r in g),
                                          families=len({r["family_key"] for r in g}),split=assignment.get(g[0]["group_id"]),classes=distribution(g)) for g in large[:20]],
@@ -372,7 +555,9 @@ def audit(rows,metadata_count,seed=42,near_threshold=.85,ambiguous_floor=.80):
                 intersections=checks,checked_intersections_zero=matrix_ok,frozen_test=False,target_20_per_cwe=target_checks,
                 actual_model_runs=False,ready_to_compare_on_independent_verified_validation=False,
                 limitations=["Candidate metadata not verified; no labels auto-corrected.",
-                             "Lexical near Jaccard cannot prove absence of semantic clones; ambiguous pairs require review.",
+                             "Lexical near Jaccard cannot prove absence of semantic clones; all measured ambiguous pairs remain in the same component, but semantic assessment is pending.",
+                             "Exact canonical token duplicates with the same metadata-derived target have one representative; conflicting exact views are quarantined. Similar but distinct code is retained because label/semantic differences may matter.",
+                             "Lexical alpha-renaming and comment removal are verified token-wise; whole-program linkage/semantic equivalence and platform macro context are not established by this check.",
                              "No live Qdrant inspection; index membership and qrels relevance unverified."])
     return rows,by_split,excluded,queue_groups,ambiguous,report
 
@@ -401,7 +586,7 @@ def main():
     parser.add_argument("--near-threshold",type=float,default=.85)
     parser.add_argument("--ambiguous-floor",type=float,default=.80)
     args=parser.parse_args()
-    output_names=("train.jsonl","validation.jsonl","test.jsonl","row_metadata.jsonl","review_queue.csv",
+    output_names=("train.jsonl","validation.jsonl","test.jsonl","eligible.jsonl","row_metadata.jsonl","review_queue.csv",
                   "qrels_queue.csv","ambiguous_near_pairs.csv","manifest.json","audit_report.json","legacy_smoke_leakage.json")
     destinations={(args.output_dir/name).resolve() for name in output_names}
     if destinations & {args.dataset.resolve(),args.metadata.resolve(),(ROOT/"evals/cases.jsonl").resolve()}:
@@ -422,13 +607,15 @@ def main():
         for split,records in by_split.items():
             write_jsonl(args.output_dir/f"{split}.jsonl",
                         (dict(id=r["id"],code=r["neutral_code"]) for r in sorted(records,key=lambda x:x["id"])))
+        write_jsonl(args.output_dir/"eligible.jsonl", (dict(id=r["id"],code=r["neutral_code"]) for r in rows if r["id"] not in excluded))
         fields=("id","document_id","function_id","project_id","source_dataset","source_file","family_key","dataset_line",
-                "metadata_line","filename","function_name","cwe","kind","label","group_id","split","raw_hash","neutral_hash","neutral_aliases","hint_before","hint_after")
+                "metadata_line","filename","function_name","cwe","kind","label","group_id","split","raw_hash","neutral_hash","neutral_token_hash","neutral_aliases","hint_before","hint_after","representative_id","comments_removed")
         write_jsonl(args.output_dir/"row_metadata.jsonl",(
-            dict({k:r[k] for k in fields},schema_version=SCHEMA_VERSION,expected_cwe=r["cwe"].replace("CWE","CWE-"),
+            dict({k:r[k] for k in fields},schema_version=SCHEMA_VERSION,normalization_version=VERSION,expected_cwe=r["cwe"].replace("CWE","CWE-"),
                  candidate_decision="vulnerable" if r["kind"]=="bad" else "false_positive",expected_router_cwe=None,expected_decision=None,
                  query_source_function_id=r["function_id"],annotation_status="needs_review",
                  annotation_reason=";".join(sorted(excluded.get(r["id"],[]))) or "independent_review_required",
+                 exclusion_reasons=sorted(excluded.get(r["id"],[])),
                  relevant_document_ids=[],relevant_function_ids=[]) for r in rows))
         fields=["id","review_group_ids","component_id","dataset_line","metadata_line","filename","cwe","kind","reason","reviewer",
                 "verified_family_cwe","verified_router_cwe","verified_decision","evidence","resolution"]
@@ -437,7 +624,7 @@ def main():
                  dataset_line=r["dataset_line"],metadata_line=r["metadata_line"],filename=r["filename"],cwe=r["cwe"],kind=r["kind"],
                  reason=";".join(sorted(excluded.get(r["id"],[]))) or "independent_review_required",reviewer="",verified_family_cwe="",
                  verified_router_cwe="",verified_decision="",evidence="",resolution="")
-            for r in sorted(rows,key=lambda x:(x["id"] not in excluded,x["split"],x["group_id"],x["id"]))))
+            for r in sorted(rows,key=lambda x:(x["id"] not in excluded,x["split"],x["group_id"],x["id"])) if r["split"]!="excluded_duplicate"))
         gs={r["id"]:r["group_id"] for r in rows}
         splits_by_id={r["id"]:r["split"] for r in rows}
         write_csv(args.output_dir/"ambiguous_near_pairs.csv",["text_view","left_id","right_id","similarity","left_group","right_group","left_split","right_split","decision","evidence"],
@@ -459,12 +646,13 @@ def main():
         write_json(args.output_dir/"legacy_smoke_leakage.json",smoke_leak)
         manifest.update(split_sizes=report["split_sizes"],excluded_rows=report["excluded"]["n"])
         manifest["outputs"]={p.name:sha256(p.read_bytes()) for p in sorted(args.output_dir.iterdir()) if p.name in
-                             {"train.jsonl","validation.jsonl","test.jsonl","row_metadata.jsonl","review_queue.csv","qrels_queue.csv","ambiguous_near_pairs.csv"}}
+                             {"train.jsonl","validation.jsonl","test.jsonl","eligible.jsonl","row_metadata.jsonl","review_queue.csv","qrels_queue.csv","ambiguous_near_pairs.csv"}}
         write_json(args.output_dir/"manifest.json",manifest)
         write_json(args.output_dir/"audit_report.json",report)
         print(json.dumps({k:report[k] for k in ("controls","split_sizes","actual_ratios","intersections","full_accounting_ok",
                                                "legacy_smoke_static_corpus","candidate_qrels")},ensure_ascii=False,indent=2))
-        if not (report["full_accounting_ok"] and report["checked_intersections_zero"]):raise SystemExit(2)
+        if not (report["full_accounting_ok"] and report["checked_intersections_zero"] and
+                report["eligible_unique_canonical"] and report["eligible_rows_with_residual_hints"]==0):raise SystemExit(2)
     except (ValueError,OSError) as exc:
         write_json(args.output_dir/"audit_report.json",dict(status="blocked",error=str(exc),manifest=manifest))
         print(str(exc),file=sys.stderr);raise SystemExit(2)

@@ -11,6 +11,8 @@ import json
 import math
 import subprocess
 import sys
+import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -21,6 +23,7 @@ if str(ROOT) not in sys.path:
 
 from csec.decider import EXPLOIT_SCORE_THRESHOLD, FP_SCORE_THRESHOLD, decide_from_hits
 from evals.router_contract import normalize_label
+from evals.experiment_tracking import VERIFIED, DECISIONS, verified_fragment, decision_metrics, latency_metrics
 
 CASES_PATH = Path(__file__).resolve().parent / "cases.jsonl"
 RESULTS_PATH = Path(__file__).resolve().parent / "results.jsonl"
@@ -129,45 +132,93 @@ def _empty_retriever_bucket(cutoffs: tuple[int, ...]) -> dict:
         "n_annotated": 0,
         "n_unannotated": 0,
         "recall": {k: [] for k in cutoffs},
-        "rr": [],
-        "ndcg": [],
+        "rr": {k: [] for k in cutoffs},
+        "ndcg": {k: [] for k in cutoffs},
         "top1_scores": [],
         "cwe_hits": [],
+        "latencies": [],
+        "n_errors": 0,
+        "n_no_known_relevance": 0,
+        "n_unknown_target": 0,
     }
 
 
-def _add_retrieval_result(bucket: dict, hits: list[Any], case: dict, cutoffs: tuple[int, ...]) -> None:
-    if relevant_target_count(case) == 0:
+def _add_retrieval_result(bucket, hits, case, cutoffs, elapsed_ms, success, accepted):
+    bucket["latencies"].append(elapsed_ms)
+    bucket["n_errors"] += int(not success)
+    if not accepted:
         bucket["n_unannotated"] += 1
+        return
+    if relevant_target_count(case) == 0:
+        bucket["n_no_known_relevance"] += 1
         return
     bucket["n_annotated"] += 1
     max_k = max(cutoffs)
     for k in cutoffs:
-        value = recall_at_k(hits, case, k)
-        if value is not None:
-            bucket["recall"][k].append(value)
-    bucket["rr"].append(reciprocal_rank_at_k(hits, case, max_k) or 0.0)
-    bucket["ndcg"].append(ndcg_at_k(hits, case, max_k) or 0.0)
+        bucket["recall"][k].append(recall_at_k(hits, case, k))
+        bucket["rr"][k].append(reciprocal_rank_at_k(hits, case, k))
+        bucket["ndcg"][k].append(ndcg_at_k(hits, case, k))
     if hits:
         bucket["top1_scores"].append(float(hits[0].score))
-    bucket["cwe_hits"].append(
-        float(any(hit_matches_cwe(hit, case["expected_cwe"]) for hit in hits[:max_k]))
-    )
+    bucket["cwe_hits"].append(float(any(hit_matches_cwe(hit, case.get("expected_cwe")) for hit in hits[:max_k])))
 
 
-def _bucket_metrics(prefix: str, bucket: dict, cutoffs: tuple[int, ...]) -> dict[str, float | int | None]:
+def _bucket_metrics(prefix, bucket, cutoffs):
     max_k = max(cutoffs)
-    result: dict[str, float | int | None] = {
+    result = {
         f"{prefix}_n_annotated": bucket["n_annotated"],
         f"{prefix}_n_unannotated": bucket["n_unannotated"],
-        f"{prefix}_mrr_at_{max_k}": _mean(bucket["rr"]),
-        f"{prefix}_ndcg_at_{max_k}": _mean(bucket["ndcg"]),
+        f"{prefix}_n_no_known_relevance": bucket["n_no_known_relevance"],
+        f"{prefix}_n_unknown_target":bucket["n_unknown_target"],
+        f"{prefix}_n_errors": bucket["n_errors"],
         f"{prefix}_mean_top1_cosine": _mean(bucket["top1_scores"]),
         f"{prefix}_cwe_hit_rate_at_{max_k}": _mean(bucket["cwe_hits"]),
     }
     for k in cutoffs:
         result[f"{prefix}_recall_at_{k}"] = _mean(bucket["recall"][k])
+        result[f"{prefix}_mrr_at_{k}"] = _mean(bucket["rr"][k])
+        result[f"{prefix}_ndcg_at_{k}"] = _mean(bucket["ndcg"][k])
+    result.update({f"{prefix}_{key}":v for key,v in latency_metrics(bucket["latencies"]).items()})
     return result
+
+
+def retrieval_channel(case):
+    if case.get("qrels_channel") in {"scanner","critic"} and case.get("qrels_status") in VERIFIED:
+        return case["qrels_channel"]
+    if verified_fragment(case) or not case.get("annotation_status"):
+        return {"vulnerable":"scanner","false_positive":"critic"}.get(case.get("expected_decision"))
+    return None
+
+def unique_document_hits(hits):
+    """Collapse chunks into one rank per document, preserving retrieved order."""
+    seen=set()
+    out=[]
+    for hit in hits:
+        doc_id=_payload(hit).get("document_id")
+        if not doc_id:
+            raise ValueError("Retrieved hit missing document_id")
+        if doc_id not in seen:
+            if not math.isfinite(float(hit.score)):
+                raise ValueError("Retrieved non-finite score")
+            seen.add(doc_id)
+            out.append(hit)
+    return out
+
+
+def _retrieve(fn, code, **kwargs):
+    started=time.perf_counter()
+    try:
+        raw=list(fn(code,**kwargs))
+        hits=unique_document_hits(raw)
+        return raw,hits,(time.perf_counter()-started)*1000,None
+    except Exception as exc:
+        return [],[],(time.perf_counter()-started)*1000,f"{type(exc).__name__}: {exc}"
+
+
+def _candidate_pool(hits):
+    return [{"document_id":_payload(hit)["document_id"],"text":_payload(hit).get("code") or "",
+             "original_rank":rank,"original_score":float(hit.score)}
+            for rank,hit in enumerate(hits,1)]
 
 
 
@@ -201,7 +252,7 @@ def evaluate(
     cutoffs: tuple[int, ...] = DEFAULT_CUTOFFS,
     use_cwe_filter: bool = True,
     *, filter_mode: str | None = None, saved_router: dict | None = None,
-    search_functions=None,
+    search_functions=None, pool_size: int | None = None,
 ) -> dict:
     """Оценить Scanner на vulnerable, Critic на false-positive и общий Decider."""
     cutoffs = tuple(sorted(set(cutoffs)))
@@ -222,51 +273,75 @@ def evaluate(
     else:
         search_exploits, search_false_positives = search_functions
 
-    scanner = _empty_retriever_bucket(cutoffs)
-    critic = _empty_retriever_bucket(cutoffs)
-    decision_correct = 0
-    details: list[dict] = []
-
+    if len({case["id"] for case in cases}) != len(cases):
+        raise ValueError("Duplicate case IDs")
+    pool_size = max_k if pool_size is None else pool_size
+    if pool_size < max_k:
+        raise ValueError("pool_size cannot be below maximum cutoff")
+    # Primary quality metrics score only evidence-backed qrels. Older smoke
+    # qrels and explicit unreviewed labels remain in diagnostic tracks.
+    buckets={k:{scope:_empty_retriever_bucket(cutoffs) for scope in ("all",*sorted(VERIFIED),"legacy")}
+             for k in ("scanner","critic")}
+    predictions={}
+    details=[]
     for case in cases:
         code = case["code"]
-        expected_cwe = case["expected_cwe"]
-        expected_decision = case["expected_decision"]
+        expected_cwe = case.get("expected_cwe")
+        expected_decision = case.get("expected_decision")
         cwe_arg = expected_cwe if mode == "oracle" else None
         if mode == "predicted":
             cwe_arg = saved_router[case["id"]]["cwe_filter"]
-        exploit_hits = search_exploits(code, cwe=cwe_arg, limit=max_k)
-        fp_hits = search_false_positives(code, limit=max_k)
-
-        if expected_decision == "vulnerable":
-            _add_retrieval_result(scanner, exploit_hits, case, cutoffs)
-        elif expected_decision == "false_positive":
-            _add_retrieval_result(critic, fp_hits, case, cutoffs)
-
-        predicted = decide_from_hits(exploit_hits, fp_hits)
-        decision_correct += int(predicted == expected_decision)
-        details.append(
-            {
-                "id": case["id"],
-                "expected_cwe": expected_cwe,
-                "expected_decision": expected_decision,
-                "scanner_filter": cwe_arg,
-                "predicted_decision": predicted,
-                "scanner_top1": float(exploit_hits[0].score) if exploit_hits else None,
-                "critic_top1": float(fp_hits[0].score) if fp_hits else None,
-                "scanner_relevant_ranks": relevance_at_ranks(exploit_hits, case, max_k),
-                "critic_relevant_ranks": relevance_at_ranks(fp_hits, case, max_k),
-                "scanner_cwe_hit": any(hit_matches_cwe(h, expected_cwe) for h in exploit_hits),
-                "critic_cwe_hit": any(hit_matches_cwe(h, expected_cwe) for h in fp_hits),
-            }
-        )
-
-    metrics: dict[str, float | int | None] = {
-        "n_cases": len(cases),
-        "decision_accuracy": decision_correct / len(cases) if cases else None,
+        raw_ex,exploit_hits,ex_ms,ex_error = _retrieve(search_exploits,code,cwe=cwe_arg,limit=pool_size)
+        raw_fp,fp_hits,fp_ms,fp_error = _retrieve(search_false_positives,code,limit=pool_size)
+        scope=case.get("qrels_status") or "legacy"
+        accepted=scope in VERIFIED
+        expected_channel=retrieval_channel(case)
+        for channel,hits,elapsed,error in (("scanner",exploit_hits,ex_ms,ex_error),("critic",fp_hits,fp_ms,fp_error)):
+            score_case=expected_channel==channel
+            bucket=buckets[channel]["all"]
+            if score_case:
+                _add_retrieval_result(bucket,hits,case,cutoffs,elapsed,error is None,accepted)
+                if scope in buckets[channel] and scope!="all":
+                    _add_retrieval_result(buckets[channel][scope],hits,case,cutoffs,elapsed,error is None,True)
+            else:
+                bucket["latencies"].append(elapsed);bucket["n_errors"]+=int(error is not None)
+                bucket["n_unknown_target"]+=int(expected_channel is None)
+        predicted = ("error" if ex_error or fp_error else
+                     decide_from_hits(raw_ex[:max_k], raw_fp[:max_k]))
+        predictions[case["id"]]=predicted
+        details.append({
+            "id":case["id"],"expected_cwe":expected_cwe,"expected_decision":expected_decision,
+            "annotation_status":case.get("annotation_status"),"qrels_status":scope,"qrels_channel":expected_channel,
+            "scanner_filter":cwe_arg,"predicted_decision":predicted,
+            "scanner_error":ex_error,"critic_error":fp_error,
+            "scanner_latency_ms":ex_ms,"critic_latency_ms":fp_ms,
+            "scanner_top1":float(exploit_hits[0].score) if exploit_hits else None,
+            "critic_top1":float(fp_hits[0].score) if fp_hits else None,
+            "scanner_relevant_ranks": relevance_at_ranks(exploit_hits,case,max_k) if accepted else None,
+            "critic_relevant_ranks": relevance_at_ranks(fp_hits,case,max_k) if accepted else None,
+            "scanner_candidate_count":len(exploit_hits),"critic_candidate_count":len(fp_hits),
+            "scanner_raw_chunk_count":len(raw_ex),"critic_raw_chunk_count":len(raw_fp),
+            "scanner_candidates":_candidate_pool(exploit_hits),"critic_candidates":_candidate_pool(fp_hits),
+        })
+    labels=decision_metrics(cases,predictions)
+    verified_cases=[c for c in cases if verified_fragment(c) and c.get("expected_decision") in DECISIONS]
+    resolved=[c for c in verified_cases if predictions[c["id"]] in DECISIONS]
+    correct=sum(predictions[c["id"]]==c["expected_decision"] for c in verified_cases)
+    metrics={
+        "n_cases":len(cases),"decision_n":len(verified_cases),"decision_accuracy":correct/len(verified_cases) if verified_cases else None,
+        "resolved_n":len(resolved),"resolved_accuracy":correct/len(resolved) if resolved else None,
+        "inconclusive_rate":sum(v=="inconclusive" for v in predictions.values())/len(cases) if cases else None,
+        "decision_error_rate":sum(v=="error" for v in predictions.values())/len(cases) if cases else None,
+        "qrels_status_counts":dict(Counter(c.get("qrels_status") or "legacy" for c in cases)),
+        "decision_by_evidence":labels,
     }
-    metrics.update(_bucket_metrics("scanner", scanner, cutoffs))
-    metrics.update(_bucket_metrics("critic", critic, cutoffs))
-    return {"filter_mode": mode, "status": "completed", "metrics": metrics, "details": details}
+    for channel,by_scope in buckets.items():
+        metrics.update(_bucket_metrics(channel,by_scope["all"],cutoffs))
+        metrics[f"{channel}_by_evidence"]={scope:_bucket_metrics(channel,bucket,cutoffs)
+            for scope,bucket in by_scope.items() if scope!="all" and bucket["latencies"]}
+    return {"filter_mode":mode,"status":"completed_with_errors" if any(v=="error" for v in predictions.values()) else "completed",
+            "pool_size_chunks":pool_size,"rank_unit":"unique_document",
+            "metrics":metrics,"details":details}
 
 
 def log_jsonl(record: dict, path: Path = RESULTS_PATH) -> None:

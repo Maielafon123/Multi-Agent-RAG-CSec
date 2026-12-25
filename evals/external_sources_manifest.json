@@ -1,0 +1,714 @@
+{
+  "schema_version": "csec-external-source-pilot-v1",
+  "status": "metadata_verified_optional_whole_source_pilot_not_function_benchmark",
+  "counts": {
+    "CWE-476/bad": 4,
+    "CWE-476/good": 4,
+    "CWE-78/bad": 4,
+    "CWE-78/good": 4
+  },
+  "n_cases": 16,
+  "group_count": 1,
+  "lexical_label_cue_rows": 0,
+  "label_cue_caveat": "pattern scan only; no semantic cue review, neutralization, or fragment extraction",
+  "case_rows": [
+    {
+      "id": "sard:1993:v1.0.0",
+      "case_id": 1993,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1993/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "1993-v1.0.0/src/null_deref_basic.cpp",
+      "source_sha256": "bce1cd16971f3a17a0c758aaaf0225471fc14e9322489a37f76d44a4db8b7521",
+      "source_bytes": 769,
+      "sarif_sha256": "f198ccfa50b59ed549d0e3ce93edd51865d8f7a0fd8428d5604b886a77a8f2fc",
+      "sarif_locations": [
+        {
+          "start_line": 22,
+          "end_line": 22
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1994-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:1995:v1.0.0",
+      "case_id": 1995,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1995/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "1995-v1.0.0/src/null_deref_scope.cpp",
+      "source_sha256": "8ad8dba6d773d6874a2df8d796daf14fd34cb25ba5d0c5889a6afa63e10d79f3",
+      "source_bytes": 836,
+      "sarif_sha256": "0a3688067b2f6bf2f13b7babe6a86cda6d2394faf640ec25a6ccb388ce124c6a",
+      "sarif_locations": [
+        {
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1996-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:1997:v1.0.0",
+      "case_id": 1997,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1997/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "1997-v1.0.0/src/null_deref_control_flow.cpp",
+      "source_sha256": "5c47a4c634e2b3cdafbbf9b92412b5ba92d367a137744ec4998e1fabced71016",
+      "source_bytes": 814,
+      "sarif_sha256": "ef5ea0fb82d9e992d5ceaccf0ee99d675ef503d1d60bf727c8b602b05dd0fd75",
+      "sarif_locations": [
+        {
+          "start_line": 23,
+          "end_line": 23
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1998-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:1999:v1.0.0",
+      "case_id": 1999,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1999/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "1999-v1.0.0/src/null_deref_@alias.cpp",
+      "source_sha256": "5a37e7ad25045e94a6afd292c411a85af3d4a1b6136aaee0a04e736ada28f43a",
+      "source_bytes": 790,
+      "sarif_sha256": "8b81fad8b060b2dcc70046e7aabdaa5e1ca3b2f676756c93d85bc6143a30fe5c",
+      "sarif_locations": [
+        {
+          "start_line": 22,
+          "end_line": 22
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-476",
+        "pairs": [
+          "2000-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2028:v1.0.0",
+      "case_id": 2028,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2028/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "2028-v1.0.0/src/OSCommandInjection_bad.cpp",
+      "source_sha256": "6d840f9c7bb0459e5870c2e95b6f7b276806e309ed12c1665a0fcadb49103bdf",
+      "source_bytes": 858,
+      "sarif_sha256": "0e280bfd55bba07dbf3a4d075d3cfa4a79da6adf7bc381c802656b350a237814",
+      "sarif_locations": [
+        {
+          "start_line": 24,
+          "end_line": 25
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2030:v1.0.0",
+      "case_id": 2030,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2030/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "2030-v1.0.0/src/OSCommandInjection_Scope_bad.cpp",
+      "source_sha256": "7f1de99496f8ff00832a52820ac27f1b01019bc906f50ca442888b4752dde606",
+      "source_bytes": 920,
+      "sarif_sha256": "655f5fa8434ecf2d95418120f1903b73ee02780eb167f2f595bd1af566478d6f",
+      "sarif_locations": [
+        {
+          "start_line": 27,
+          "end_line": 28
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2032:v1.0.0",
+      "case_id": 2032,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2032/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "2032-v1.0.0/src/OSCommandInjection_ControlFlow_bad.cpp",
+      "source_sha256": "96289938a66dd48fd3051b0175d6f4090dc44e271b9cbc72bc67665462768e01",
+      "source_bytes": 968,
+      "sarif_sha256": "1ca0d00d5300256bc92cb63bbc774a41ae627f07b62520ad74897f2207934a1b",
+      "sarif_locations": [
+        {
+          "start_line": 26,
+          "end_line": 27
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2034:v1.0.0",
+      "case_id": 2034,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2034/versions/1.0.0",
+      "suite_id": 57,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/57",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-weakness.zip",
+      "archive_sha256": "42f1e6d8b01f71c00d47bc15e152afc621af434b56030fd4fa4bef11f80b7328",
+      "archive_member": "2034-v1.0.0/src/OSCommandInjection_LoopStructure_bad.cpp",
+      "source_sha256": "85e4d356e0abe9abeeaeb4f7469b1cb0b49b45c1f297650be9a93eb01c936022",
+      "source_bytes": 871,
+      "sarif_sha256": "3755b4cbeacc371672112199a0de485434abe0b7f2c1f0f7799c270fa971c404",
+      "sarif_locations": [
+        {
+          "start_line": 23,
+          "end_line": 24
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "bad",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:1994:v1.0.0",
+      "case_id": 1994,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1994/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "1994-v1.0.0/src/null_deref_basic_good.cpp",
+      "source_sha256": "d3cf1e8b6a52fa824af50fa883a09bc7560a49307685dcd91eb3b1c38fe5c9a8",
+      "source_bytes": 779,
+      "sarif_sha256": "1f3caf42cf6edccf5b04d62f5fd316ff8a7227b5336e67b2daf92f055f9ed6a5",
+      "sarif_locations": [
+        {
+          "start_line": 23,
+          "end_line": 23
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1993-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:1996:v1.0.0",
+      "case_id": 1996,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1996/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "1996-v1.0.0/src/null_deref_scope_good.cpp",
+      "source_sha256": "c9d359b77e5e8d86a1f970ace4fe050c6036c8a3f12a7fc8115893eb84439e20",
+      "source_bytes": 859,
+      "sarif_sha256": "72485fdf599a11fe287467c188102f2b5d9005cbd79c46cd4a0089fe515a523f",
+      "sarif_locations": [
+        {
+          "start_line": 22,
+          "end_line": 22
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1995-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:1998:v1.0.0",
+      "case_id": 1998,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/1998/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "1998-v1.0.0/src/null_deref_control_flow_good.cpp",
+      "source_sha256": "f247c4a6e8f37739f75f8a1a332461c4e143f5f190ca2cad73e985eb3704cfcb",
+      "source_bytes": 831,
+      "sarif_sha256": "294191bbb823b22d4768c9596672d3bb0428d7c792e2f2a82429f958c07309b7",
+      "sarif_locations": [
+        {
+          "start_line": 24,
+          "end_line": 24
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1997-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2000:v1.0.0",
+      "case_id": 2000,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2000/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "2000-v1.0.0/src/null_deref_@alias_good.cpp",
+      "source_sha256": "e32f846b44d4bb5fa0af09cf1ca71a2e3b3bb5dc2f5023398846e1ea81281191",
+      "source_bytes": 827,
+      "sarif_sha256": "9ab9b515a6eb4ecc94d3581f7d0c6531e66f05f11936ec7d18ccacf1a7a663e7",
+      "sarif_locations": [
+        {
+          "start_line": 24,
+          "end_line": 24
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-476",
+        "pairs": [
+          "1999-v1.0.0"
+        ]
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2029:v1.0.0",
+      "case_id": 2029,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2029/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "2029-v1.0.0/src/OSCommandInjection_good.cpp",
+      "source_sha256": "846f9eba4afd99b5d780b79bbbf5e49b78b797d7123ec3d38b05df3b7d7bef62",
+      "source_bytes": 918,
+      "sarif_sha256": "cb13f93ebac4528b6114458542e3c1fa4e5f4baf55fd11503ce84015af45f136",
+      "sarif_locations": [
+        {
+          "start_line": 23,
+          "end_line": 23
+        },
+        {
+          "start_line": 25,
+          "end_line": 25
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2033:v1.0.0",
+      "case_id": 2033,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2033/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "2033-v1.0.0/src/OSCommandInjection_ControlFlow_good.cpp",
+      "source_sha256": "6f25f27a19bbf055ac812f986f8804f117c9aec7a2217896ffefac125888ad50",
+      "source_bytes": 1027,
+      "sarif_sha256": "14af1f870bcd1967fca861ea85ae3fd57fdd73376edaac8ae4421157af4631ed",
+      "sarif_locations": [
+        {
+          "start_line": 23,
+          "end_line": 23
+        },
+        {
+          "start_line": 28,
+          "end_line": 28
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2035:v1.0.0",
+      "case_id": 2035,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2035/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "2035-v1.0.0/src/OSCommandInjection_LoopStructure_good.cpp",
+      "source_sha256": "0c6df6a4154a350a8cd6942689c32ca24227e463d2ce3bfacc91e025dbf14a61",
+      "source_bytes": 948,
+      "sarif_sha256": "ebe9ce60032027aa938b4ce64893f6766ed9913d031eb323d609a9e502910ab9",
+      "sarif_locations": [
+        {
+          "start_line": 25,
+          "end_line": 25
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    },
+    {
+      "id": "sard:2036:v1.0.0",
+      "case_id": 2036,
+      "version": "1.0.0",
+      "unit": "whole_source_file",
+      "source_dataset": "NIST SARD non-Juliet C++ 2007",
+      "source_url": "https://samate.nist.gov/SARD/test-cases/2036/versions/1.0.0",
+      "suite_id": 58,
+      "suite_url": "https://samate.nist.gov/SARD/test-suites/58",
+      "archive_filename": "2007-12-05-cplusplus-test-suite-for-source-code-analyzer-false-positive.zip",
+      "archive_sha256": "e9cffe7dcb182445e88f3793dc455a3df1dec4b49649b04deb27e6997f22659a",
+      "archive_member": "2036-v1.0.0/src/OSCommandInjection_Scope_good.cpp",
+      "source_sha256": "6468edcf5ff33d164d1b107a7c495d76b27ad70bdb79da10afdad996495c7f6b",
+      "source_bytes": 982,
+      "sarif_sha256": "cfac7b8656fc298549014652fb647c20486453d04bef507f64330e1988b79b07",
+      "sarif_locations": [
+        {
+          "start_line": 27,
+          "end_line": 27
+        }
+      ],
+      "source_license": "explicit NIST public-domain declaration in source header",
+      "source_annotation": {
+        "status": "accepted",
+        "state": "good",
+        "cwe": "CWE-78",
+        "pairs": []
+      },
+      "group_id": "sard-cplusplus-2007-suites-57-58",
+      "label_status": "source_annotation_verified",
+      "fragment_level_label": null,
+      "expert_label": null,
+      "candidate_only": true,
+      "qrels": null,
+      "lexical_label_cue_flag": false
+    }
+  ],
+  "cross_source_diagnostic": {
+    "juliet_sha256": "601b156862b40781c3ca3e20823854d725463d70952a050bbb23ab3827af9ba6",
+    "juliet_rows": 4111,
+    "source_rows": 16,
+    "comparison_pairs": 65776,
+    "threshold": 0.8,
+    "comparison_view": "comments ignored; token literals preserved; exact sequence containment >=5 tokens and token 5-shingle Jaccard",
+    "near_matches": [],
+    "exact_containment_matches": [],
+    "maximum_by_case": [
+      {
+        "case_id": 1993,
+        "juliet_line": 2800,
+        "jaccard_5_token": 0.021739130434782608
+      },
+      {
+        "case_id": 1995,
+        "juliet_line": 2800,
+        "jaccard_5_token": 0.015151515151515152
+      },
+      {
+        "case_id": 1997,
+        "juliet_line": 2800,
+        "jaccard_5_token": 0.016129032258064516
+      },
+      {
+        "case_id": 1999,
+        "juliet_line": 2470,
+        "jaccard_5_token": 0.017241379310344827
+      },
+      {
+        "case_id": 2028,
+        "juliet_line": 1,
+        "jaccard_5_token": 0.0
+      },
+      {
+        "case_id": 2030,
+        "juliet_line": 1,
+        "jaccard_5_token": 0.0
+      },
+      {
+        "case_id": 2032,
+        "juliet_line": 1,
+        "jaccard_5_token": 0.0
+      },
+      {
+        "case_id": 2034,
+        "juliet_line": 2577,
+        "jaccard_5_token": 0.008130081300813009
+      },
+      {
+        "case_id": 1994,
+        "juliet_line": 2800,
+        "jaccard_5_token": 0.02
+      },
+      {
+        "case_id": 1996,
+        "juliet_line": 2800,
+        "jaccard_5_token": 0.0136986301369863
+      },
+      {
+        "case_id": 1998,
+        "juliet_line": 2800,
+        "jaccard_5_token": 0.014705882352941176
+      },
+      {
+        "case_id": 2000,
+        "juliet_line": 2470,
+        "jaccard_5_token": 0.030303030303030304
+      },
+      {
+        "case_id": 2029,
+        "juliet_line": 1,
+        "jaccard_5_token": 0.0
+      },
+      {
+        "case_id": 2033,
+        "juliet_line": 1,
+        "jaccard_5_token": 0.0
+      },
+      {
+        "case_id": 2035,
+        "juliet_line": 2577,
+        "jaccard_5_token": 0.006802721088435374
+      },
+      {
+        "case_id": 2036,
+        "juliet_line": 1,
+        "jaccard_5_token": 0.0
+      }
+    ],
+    "limitations": [
+      "whole source file versus isolated function is not equal granularity",
+      "lexical checks cannot prove semantic independence or absence of related variants",
+      "pilot withheld as one group, not admitted to Juliet splits or frozen test"
+    ]
+  },
+  "gate": "not admitted: source-level labels, lexical diagnostic only, unreviewed label cues, one source family, no verified fragment labels or qrels"
+}

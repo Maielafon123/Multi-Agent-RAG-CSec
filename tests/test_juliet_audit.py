@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 import tempfile
 from pathlib import Path
-from evals.juliet_audit import join_rows,neutralize,audit,near_pairs,shingles,check_qrels
+from evals.juliet_audit import join_rows,neutralize,audit,near_pairs,shingles,check_qrels,canonical_tokens
 from evals.check_leakage import analyze_leakage
 
 
@@ -39,10 +39,71 @@ class JulietAuditTest(unittest.TestCase):
         code,aliases,flags,_,after=neutralize(old,"goodExample")
         self.assertEqual(aliases,{"goodExample":"jx_1"})
         self.assertIn('"goodExample"',code)
-        self.assertIn("/* bad */",code)
+        self.assertNotIn("/* bad */",code)
+        self.assertEqual(len(code.splitlines()),len(old.splitlines()))
         self.assertIn("int jx_0=1",code)
         self.assertGreater(after,0)
         self.assertIn("residual_hint_in_unmodified_text",flags)
+
+    def test_comment_projection_keeps_literal_and_token_boundaries(self):
+        old='void goodExample() { int/**/x=1; char *s=u8"literal bad"; // CWE78\n x++; }'
+        code,aliases,flags,_,after=neutralize(old,"goodExample")
+        self.assertIn('u8"literal bad"',code)
+        self.assertNotIn("CWE78",code)
+        self.assertNotIn("intx",code)
+        self.assertIn("residual_hint_in_unmodified_text",flags)
+        self.assertEqual(code.count("\n"),old.count("\n"))
+        self.assertGreater(after,0)
+        self.assertNotEqual(canonical_tokens("a+ +b"),canonical_tokens("a++ +b"))
+
+    def test_balanced_known_platform_guards_and_unknown_macros(self):
+        guarded='void goodExample() {\n#ifdef _WIN32\n int x;\n#endif\n }'
+        code,aliases,flags,_,after=neutralize(guarded,"goodExample")
+        self.assertFalse(flags);self.assertEqual(after,0)
+        self.assertIn("#ifdef _WIN32\n",code);self.assertIn("#endif\n",code)
+        for bad in (guarded.replace("_WIN32","UNRELATED"),guarded.replace("#endif",""),
+                    '#define X goodExample\n'+guarded):
+            result,_,flags,_,_=neutralize(bad,"goodExample")
+            self.assertEqual(result,bad)
+            self.assertIn("preprocessor_or_raw_string_needs_review",flags)
+
+    def test_only_local_symbols_get_renamed(self):
+        old='void goodExample() { int badLocal=3; badLocal += 1; badExternal(); }'
+        code,aliases,flags,_,_=neutralize(old,"goodExample")
+        self.assertIn("badLocal",aliases)
+        self.assertNotIn("badLocal",code)
+        self.assertIn("badExternal",code)
+        self.assertIn("other_identifier_scope_needs_review",flags)
+        for old,reason in [('void goodExample() { __func__; }',"symbol_or_line_sensitive_builtin"),
+                           ('void goodExample() {',"incomplete_function_structure")]:
+            self.assertIn(reason,neutralize(old,"goodExample")[2])
+
+    def test_exact_same_target_dedup_and_distinct_hard_negative(self):
+        rows=join([fixture("a","good","fam1","int x=4;"),fixture("b","good","fam2","int  x = 4;"),
+                   fixture("c","bad","fam1","int x=5;")])
+        out,splits,excluded,_,_,report=audit(rows,3,near_threshold=1,ambiguous_floor=1)
+        self.assertEqual(report["exact_same_target_duplicate_rows"],1)
+        duplicate=next(r for r in out if r["split"]=="excluded_duplicate")
+        self.assertNotEqual(duplicate["representative_id"],duplicate["id"])
+        self.assertNotIn(duplicate["representative_id"],excluded)
+        self.assertNotIn(next(r["id"] for r in out if r["filename"]=="c.c"),excluded)
+        self.assertTrue(report["full_accounting_ok"])
+
+    def test_ambiguous_near_pairs_are_grouped_without_label_inference(self):
+        rows=join([fixture("a","good","fam1","int x=4;"),fixture("b","bad","fam2","int y=9;")])
+        with patch("evals.juliet_audit.near_pairs",return_value=[(rows[0]["id"],rows[1]["id"],.82)]):
+            out,splits,excluded,_,_,report=audit(rows,2,near_threshold=.85,ambiguous_floor=.80)
+        self.assertEqual(len({r["group_id"] for r in out}),1)
+        self.assertEqual(len(excluded),0)
+        self.assertEqual(report["near_search"]["cross_label_near_pairs"],2)
+        self.assertTrue(report["checked_intersections_zero"])
+
+    def test_exact_same_bad_text_with_conflicting_cwe(self):
+        rows=join([fixture("a","bad","fam1","int x=4;","CWE78"),fixture("b","bad","fam2","int  x = 4;","CWE190")])
+        _,_,excluded,_,_,report=audit(rows,2,near_threshold=1,ambiguous_floor=1)
+        self.assertEqual(len(excluded),2)
+        self.assertTrue(all("canonical_mixed_vulnerable_cwe" in reason for reason in excluded.values()))
+        self.assertEqual(report["exact_same_target_duplicate_rows"],0)
 
     def test_transitive_exact_duplicates_and_conflict_after_neutralization(self):
         rows=join([fixture("a","good","family_a","int x=1;"),

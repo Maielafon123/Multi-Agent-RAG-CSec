@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 
 from evals.router_contract import SCHEMA_VERSION,router_metrics
+from evals.experiment_tracking import VERIFIED, EVIDENCE_TRACKS, verified_fragment, decision_metrics, latency_metrics
 CASES_PATH=ROOT/"evals/cases.jsonl"
 RESULTS_PATH=ROOT/"evals/results.jsonl"
 
@@ -26,25 +27,31 @@ def evaluate(cases,analyze=None):
     if analyze is None:
         from csec.graph import analyze_code
         analyze=analyze_code
-    predictions,decisions,latencies={},{},{}
+    predictions,decisions,latencies,errors={},{},{},{}
     groups=defaultdict(list)
     for i,case in enumerate(cases,1):
         case_id=case["id"]
         if case_id in predictions:
             raise ValueError(f"Duplicate case {case_id}")
         start=time.perf_counter()
-        final=analyze(case["code"])
+        try:
+            final=analyze(case["code"])
+            predictions[case_id]=final.get("router_result")
+            decisions[case_id]=final.get("verdict")
+            errors[case_id]=None
+        except Exception as exc:
+            errors[case_id]=f"{type(exc).__name__}: {exc}"
+            predictions[case_id]=None
+            decisions[case_id]="error"
         latencies[case_id]=time.perf_counter()-start
-        predictions[case_id]=final.get("router_result")
-        decisions[case_id]=final.get("verdict")
         groups[case.get("expected_cwe") or "missing_family"].append(case)
         print(f"[{i}/{len(cases)}] {case_id}: {decisions[case_id]}")
 
     def summarize(items):
-        m=router_metrics(items,predictions)
+        m=router_metrics(items,predictions,accepted_statuses=VERIFIED)
         details=m.pop("details")
         legacy=[x for x in items if x.get("expected_decision") in {"vulnerable","false_positive"}]
-        valid=[x for x in legacy if x.get("annotation_status") in {"verified","synthetic_contract"}]
+        valid=[x for x in legacy if verified_fragment(x)]
         resolved=[x for x in valid if decisions[x["id"]] in {"vulnerable","false_positive"}]
         def acc(xs):
             return sum(decisions[x["id"]]==x["expected_decision"] for x in xs)/len(xs) if xs else None
@@ -53,12 +60,22 @@ def evaluate(cases,analyze=None):
                  legacy_decision_n=len(legacy),legacy_decision_diagnostic=acc(legacy),
                  inconclusive_rate=sum(decisions[x["id"]]=="inconclusive" for x in items)/len(items) if items else None,
                  avg_total_latency_sec=sum(latencies[x["id"]] for x in items)/len(items) if items else None)
+        m.update(latency_metrics([latencies[x["id"]]*1000 for x in items]))
+        m["graph_error_rate"]=sum(errors[x["id"]] is not None for x in items)/len(items) if items else None
+        m["decision_by_evidence"]=decision_metrics(items,decisions)
+        m["router_by_evidence"]={}
+        for track in EVIDENCE_TRACKS:
+            cohort=[x for x in items if x.get("annotation_status")==track]
+            if cohort:
+                tm=router_metrics(cohort,predictions,accepted_statuses={track} if track in VERIFIED|{"synthetic_contract"} else set())
+                tm.pop("details")
+                m["router_by_evidence"][track]=tm
         return m,details
 
     overall,details=summarize(cases)
     return dict(component="graph_e2e_v2",schema_version=SCHEMA_VERSION,overall=overall,
                 by_cwe={k:summarize(v)[0] for k,v in sorted(groups.items())},
-                details=[dict(d,router_result=predictions[d["id"]],verdict=decisions[d["id"]]) for d in details])
+                details=[dict(d,router_result=predictions[d["id"]],verdict=decisions[d["id"]],error=errors[d["id"]],latency_ms=latencies[d["id"]]*1000) for d in details])
 
 
 def main():

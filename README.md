@@ -417,3 +417,7 @@ streamlit run ui/streamlit_app.py
 6. затем интегрировать лёгкий статический анализ source-to-sink.
 
 Такой порядок позволяет понять вклад каждого изменения, а не улучшать систему по отдельным примерам вручную.
+
+## Dataset finalization and independent experiments
+
+See [the integration report](evals/DATASET_FINALIZATION_REPORT.md), [dataset preparation](evals/README_FINALIZED_DATA.md) and [Windows experiment commands](evals/README_EXPERIMENTS.md). The current dataset is an exploratory candidate snapshot, not a fully verified frozen benchmark.
