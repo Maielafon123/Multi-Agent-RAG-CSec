@@ -26,3 +26,6 @@ evals/results.jsonl
 evals/__pycache__/
 
 evals/local_juliet/
+
+# Materialized candidate datasets and experiment outputs
+evals/local_finalized/
