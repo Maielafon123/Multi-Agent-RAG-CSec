@@ -1,0 +1,13 @@
+{"query": "How do I sort a list without modifying the original list?", "text": "list.sort sorts the list in place.", "score": -2.0}
+{"query": "How do I sort a list without modifying the original list?", "text": "sorted returns a new sorted list from the iterable.", "score": 4.0}
+{"query": "How do I sort a list without modifying the original list?", "text": "len returns the number of items.", "score": -3.0}
+{"query": "How do I read a file line by line?", "text": "range creates a range object.", "score": 1.0}
+{"query": "How do I read a file line by line?", "text": "list.append adds an item to the end of the list.", "score": 0.0}
+{"query": "Which built-in returns the absolute value of a number?", "text": "abs returns the absolute value of a number.", "score": 0.1}
+{"query": "Which built-in returns the absolute value of a number?", "text": "round rounds a number to a specified precision.", "score": 1.1}
+{"query": "Which built-in returns the absolute value of a number?", "text": "sum adds items of an iterable.", "score": -1.0}
+{"query": "How can I select the minimum element?", "text": "min returns the smallest item in an iterable.", "score": 1.0}
+{"query": "How can I select the minimum element?", "text": "max returns the largest item in an iterable.", "score": -1.0}
+{"query": "How can I select the minimum element?", "text": "min accepts positional arguments and returns the smallest.", "score": 1.0}
+{"query": "What returns an iterator with indexed elements?", "text": "enumerate returns an enumerate iterator over pairs of index and value.", "score": 1.0}
+{"query": "What returns an iterator with indexed elements?", "text": "zip aggregates elements from iterables.", "score": -1.0}
