@@ -24,3 +24,5 @@ Thumbs.db
 mlruns/
 evals/results.jsonl
 evals/__pycache__/
+
+evals/local_juliet/
