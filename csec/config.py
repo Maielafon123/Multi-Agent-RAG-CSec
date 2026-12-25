@@ -9,12 +9,12 @@ QDRANT_HOST = "localhost"
 QDRANT_PORT = 6333
 
 # Имена коллекций для Сканера и Критика.
-COLLECTION_EXPLOITS = "exploits"
-COLLECTION_FALSE_POSITIVES = "false_positives"
+COLLECTION_EXPLOITS = "exploits_coderank"
+COLLECTION_FALSE_POSITIVES = "false_positives_coderank"
 
-# Модель MVP. Для полной версии можно заменить на code-embedding (поменять VECTOR_SIZE).
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
-VECTOR_SIZE = 384
+# Размер вектора должен совпадать с размерностью коллекций CodeRankEmbed.
+EMBEDDING_MODEL = "nomic-ai/CodeRankEmbed"
+VECTOR_SIZE = 768
 
 # Сбалансированный датасет Насти (bad/good по 5 CWE).
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
